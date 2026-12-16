@@ -1,0 +1,36 @@
+{
+  "name": "profile-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "types": "wrangler types",
+    "typecheck": "wrangler types --check && tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "wrangler deploy --dry-run --outdir dist --env dev",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrations:new": "wrangler d1 migrations create DB",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.12.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.174.0"
+  }
+}

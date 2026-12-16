@@ -1,0 +1,58 @@
+import { Hono } from "hono";
+import { requestId } from "hono/request-id";
+import { secureHeaders } from "hono/secure-headers";
+import { log } from "./lib/logger";
+import { errorBody } from "./lib/errors";
+import { allowMethods } from "./middleware/allow-methods";
+import { accessLog } from "./middleware/access-log";
+import { healthRoutes } from "./routes/health";
+import { profileRoutes } from "./routes/profile";
+import type { AppContext } from "./types";
+
+/**
+ * Builds the Hono application. Kept separate from the Worker entry point so
+ * tests and future entry points (cron, queues) can reuse it.
+ */
+export function createApp(): Hono<AppContext> {
+  const app = new Hono<AppContext>();
+
+  // --- Global middleware (order matters) -----------------------------------
+  // Accept the caller's X-Request-Id (set by the frontend) or generate one.
+  app.use("*", requestId({ headerName: "X-Request-Id", limitLength: 64 }));
+  app.use("*", accessLog());
+  // This is a JSON-only API: lock the content security policy right down.
+  app.use(
+    "*",
+    secureHeaders({
+      contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+      strictTransportSecurity: "max-age=63072000; includeSubDomains; preload",
+      xFrameOptions: "DENY",
+      referrerPolicy: "no-referrer",
+    }),
+  );
+  app.use("*", async (c, next) => {
+    await next();
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
+  });
+  // Read-only API for now: reject anything except GET/HEAD/OPTIONS.
+  app.use("*", allowMethods(["GET", "HEAD", "OPTIONS"]));
+
+  // --- Routes ---------------------------------------------------------------
+  app.route("/api/health", healthRoutes);
+  app.route("/api/profile", profileRoutes);
+
+  // --- Fallbacks ------------------------------------------------------------
+  app.notFound((c) => c.json(errorBody("not_found", "Route not found", c.get("requestId")), 404));
+
+  app.onError((err, c) => {
+    log("error", "unhandled_error", {
+      requestId: c.get("requestId"),
+      path: c.req.path,
+      error: err.message,
+    });
+    // Never leak internal error details to callers.
+    return c.json(errorBody("internal_error", "Something went wrong", c.get("requestId")), 500);
+  });
+
+  return app;
+}
