@@ -34,8 +34,8 @@ export function createApp(): Hono<AppContext> {
     await next();
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   });
-  // Read-only API for now: reject anything except GET/HEAD/OPTIONS.
-  app.use("*", allowMethods(["GET", "HEAD", "OPTIONS"]));
+  // Read-only, same-origin API (no CORS): reject anything except GET/HEAD.
+  app.use("*", allowMethods(["GET", "HEAD"]));
 
   // --- Routes ---------------------------------------------------------------
   app.route("/api/health", healthRoutes);

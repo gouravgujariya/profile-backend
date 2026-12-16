@@ -3,11 +3,12 @@ import type { AppContext } from "../types";
 
 export const healthRoutes = new Hono<AppContext>();
 
-/** Liveness + database readiness. Used by deploy smoke tests. */
+/** Liveness + database readiness (schema present). Used by deploy smoke tests. */
 healthRoutes.get("/", async (c) => {
   let database: "ok" | "unavailable" = "ok";
   try {
-    await c.env.DB.prepare("SELECT 1").first();
+    // Touch a real table so a missing migration shows up as "unavailable".
+    await c.env.DB.prepare("SELECT 1 FROM profile LIMIT 1").first();
   } catch {
     database = "unavailable";
   }
