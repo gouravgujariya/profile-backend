@@ -1,5 +1,7 @@
 # profile-backend
 
+[![CI](https://github.com/gouravgujariya/profile-backend/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/gouravgujariya/profile-backend/actions/workflows/ci.yml) [![Deploy](https://github.com/gouravgujariya/profile-backend/actions/workflows/deploy.yml/badge.svg?branch=release)](https://github.com/gouravgujariya/profile-backend/actions/workflows/deploy.yml) [![CodeQL](https://github.com/gouravgujariya/profile-backend/actions/workflows/codeql.yml/badge.svg?branch=dev)](https://github.com/gouravgujariya/profile-backend/actions/workflows/codeql.yml)
+
 Private JSON API for the profile website — a Cloudflare Worker (Hono) backed by D1.
 
 > **Branches are environments.** `dev` (default) → `uat` → `release`. Work lands in `dev` through pull requests and is promoted forward with PRs `dev → uat → release` — see [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md).
