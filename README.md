@@ -1,5 +1,7 @@
 # profile-backend
 
+[![CI](https://github.com/gouravgujariya/profile-backend/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/gouravgujariya/profile-backend/actions/workflows/ci.yml) [![Deploy](https://github.com/gouravgujariya/profile-backend/actions/workflows/deploy.yml/badge.svg?branch=release)](https://github.com/gouravgujariya/profile-backend/actions/workflows/deploy.yml) [![CodeQL](https://github.com/gouravgujariya/profile-backend/actions/workflows/codeql.yml/badge.svg?branch=dev)](https://github.com/gouravgujariya/profile-backend/actions/workflows/codeql.yml)
+
 Private JSON API for the profile website — a Cloudflare Worker (Hono) backed by D1.
 
 > **Branches are environments.** `dev` (default) → `uat` → `release`. Work lands in `dev` through pull requests and is promoted forward with PRs `dev → uat → release` — see [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md).
@@ -13,7 +15,7 @@ The backend has **no public URL**. It is reachable only from the matching fronte
 | `GET`  | `/api/health`  | `{ "status": "ok", "env": "dev", "database": "ok" }` (503 if D1 is unreachable) |
 | `GET`  | `/api/profile` | `{ fullName, headline, bio, location, links: [{label, url}], updatedAt }`       |
 
-Errors always use `{ "error": { "code", "message", "requestId" } }`. Only `GET`, `HEAD`, `OPTIONS` are accepted (others → 405).
+Errors always use `{ "error": { "code", "message", "requestId" } }`. Only `GET` and `HEAD` are accepted (others → 405 with an `Allow` header).
 
 ## Project structure
 
@@ -65,7 +67,7 @@ npm run dev                # http://localhost:8787/api/profile (local env, local
 
 ## Deployment
 
-A push to `dev`, `uat` or `release` (i.e. a merged PR) runs [`deploy.yml`](.github/workflows/deploy.yml): quality gate → `wrangler d1 migrations apply --remote` → `wrangler deploy --env <branch>` → smoke test. Release deploys need manual approval. Rollback and other procedures: [docs/RUNBOOK.md](docs/RUNBOOK.md).
+A push to `dev`, `uat` or `release` (i.e. a merged PR) runs [`deploy.yml`](.github/workflows/deploy.yml): quality gate → D1 restore point + `wrangler d1 migrations apply --remote` → `wrangler deploy --env <branch>` → smoke test (automatic Worker rollback if it fails). Release deploys need manual approval. Rollback and other procedures: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## More
 

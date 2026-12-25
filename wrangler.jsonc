@@ -13,13 +13,13 @@
   // off and there are no routes). It is reachable only through the service
   // binding from the matching frontend Worker (profile-web-<env>).
   //
-  // The top level is the LOCAL environment (`npm run dev:local`, tests). Its
+  // The top level is the LOCAL environment (`npm run dev`, tests). Its
   // D1 database_id is a placeholder on purpose: an accidental
   // `wrangler deploy` without --env fails instead of creating a stray Worker.
   // ---------------------------------------------------------------------------
   "name": "profile-api-local",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-16",
+  "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
