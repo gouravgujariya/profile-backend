@@ -74,6 +74,16 @@ If production is down and you cannot wait: roll back first (above), then follow 
 
 `npx wrangler secret put NAME --env <env>` — this creates a new Worker version immediately, so do it for `dev` first, test, then `uat`, then `release`. Never put secrets in `vars`. Locally, put them in `.dev.vars` (git-ignored).
 
+## Company campaigns
+
+`/api/campaigns` reads a company website and writes a campaign with Claude. Until an environment has its key, it reads websites but answers 503 `ai_not_configured` for the writing step; deploys are not affected.
+
+- **Switch it on:** `npx wrangler secret put ANTHROPIC_API_KEY --env <env>`. Use a separate key per environment with a spend limit set in the Claude Console. **Switch it off:** `npx wrangler secret delete ANTHROPIC_API_KEY --env <env>`.
+- **Daily caps** (whole site, UTC day): `CAMPAIGN_DAILY_RESEARCH` and `CAMPAIGN_DAILY_WRITES` in `wrangler.jsonc`, then deploy. The site has no login, so these are what limits the bill. Failed AI calls count too.
+- **Today's use:** `npx wrangler d1 execute DB --remote --env <env> --command "SELECT * FROM campaign_usage ORDER BY day DESC LIMIT 4"`
+- **"Could not be written":** search the logs for `ai_error` (its `type` says why, e.g. `authentication_error` = wrong key) or `ai_answer` with `valid: false`.
+- **"Almost no readable text":** the site needs JavaScript to show its content, which the reader does not run.
+
 ## Dependabot PRs that bump `wrangler`
 
 A new wrangler ships a new runtime, so the `typecheck` step (`wrangler types --check`) fails until the generated types are refreshed:

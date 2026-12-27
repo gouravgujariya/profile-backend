@@ -2,9 +2,10 @@ import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 import { log } from "./lib/logger";
-import { errorBody } from "./lib/errors";
+import { AppError, errorBody } from "./lib/errors";
 import { allowMethods } from "./middleware/allow-methods";
 import { accessLog } from "./middleware/access-log";
+import { campaignRoutes } from "./routes/campaigns";
 import { healthRoutes } from "./routes/health";
 import { profileRoutes } from "./routes/profile";
 import type { AppContext } from "./types";
@@ -34,17 +35,26 @@ export function createApp(): Hono<AppContext> {
     await next();
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   });
-  // Read-only, same-origin API (no CORS): reject anything except GET/HEAD.
-  app.use("*", allowMethods(["GET", "HEAD"]));
+  // Same-origin API (no CORS). Read-only, except that campaigns can be created.
+  app.use(
+    "*",
+    allowMethods((path) =>
+      /^\/api\/campaigns(?:\/|$)/.test(path) ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"],
+    ),
+  );
 
   // --- Routes ---------------------------------------------------------------
   app.route("/api/health", healthRoutes);
   app.route("/api/profile", profileRoutes);
+  app.route("/api/campaigns", campaignRoutes);
 
   // --- Fallbacks ------------------------------------------------------------
   app.notFound((c) => c.json(errorBody("not_found", "Route not found", c.get("requestId")), 404));
 
   app.onError((err, c) => {
+    if (err instanceof AppError) {
+      return c.json(errorBody(err.code, err.message, c.get("requestId")), err.status);
+    }
     log("error", "unhandled_error", {
       requestId: c.get("requestId"),
       path: c.req.path,

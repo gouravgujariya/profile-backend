@@ -15,7 +15,19 @@ The backend has **no public URL**. It is reachable only from the matching fronte
 | `GET`  | `/api/health`  | `{ "status": "ok", "env": "dev", "database": "ok" }` (503 if D1 is unreachable) |
 | `GET`  | `/api/profile` | `{ fullName, headline, bio, location, links: [{label, url}], updatedAt }`       |
 
-Errors always use `{ "error": { "code", "message", "requestId" } }`. Only `GET` and `HEAD` are accepted (others → 405 with an `Allow` header).
+Errors always use `{ "error": { "code", "message", "requestId" } }`. Only `GET` and `HEAD` are accepted, plus `POST` on `/api/campaigns` (others → 405 with an `Allow` header).
+
+### Company campaigns
+
+Enter a company name and website; the API reads the site and writes a cold email campaign from it. It is a draft: nothing is ever sent.
+
+| Method | Path                       | Does                                                                                                           |
+| ------ | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/campaigns`           | `{ companyName, website }` → reads the home page + up to 5 key pages, stores and returns the research (201)    |
+| `POST` | `/api/campaigns/:id/write` | Writes the campaign with Claude from the stored research. Calling it again returns the saved campaign for free |
+| `GET`  | `/api/campaigns/:id`       | The research and, once written, the campaign. There is no list endpoint                                        |
+
+Two calls instead of one so each stays inside the CPU limit of Workers Free, and so the visitor sees what was read before the AI runs. The AI step needs the `ANTHROPIC_API_KEY` secret and both steps have a daily cap: see [docs/RUNBOOK.md](docs/RUNBOOK.md#company-campaigns).
 
 ## Project structure
 
@@ -25,12 +37,14 @@ Errors always use `{ "error": { "code", "message", "requestId" } }`. Only `GET` 
 │   ├── app.ts                   # Hono app: global middleware, routes, error handling
 │   ├── types.ts                 # Hono context + public API types
 │   ├── routes/                  # HTTP layer only — one file per resource
+│   │   ├── campaigns.ts
 │   │   ├── health.ts
 │   │   └── profile.ts
 │   ├── repositories/            # ALL SQL lives here (prepared statements only)
+│   │   ├── campaign-repository.ts
 │   │   └── profile-repository.ts
 │   ├── middleware/              # Cross-cutting concerns (method allow-list, access log)
-│   └── lib/                     # Small shared helpers (logger, error envelope)
+│   └── lib/                     # Shared helpers (logger, errors, website reader, campaign writer)
 ├── migrations/                  # D1 schema — numbered, append-only
 ├── test/                        # Vitest, running inside the Workers runtime with local D1
 ├── scripts/smoke-test.sh        # Post-deploy check used by CI
@@ -63,7 +77,7 @@ npm run dev                # http://localhost:8787/api/profile (local env, local
 1. Add SQL in `src/repositories/…` (prepared statements, typed row interfaces).
 2. Add a route file in `src/routes/…` and mount it in `src/app.ts`.
 3. Add tests in `test/…` that call the Worker via `exports.default.fetch`.
-4. Read-only for now: to accept writes, extend `allowMethods` in `app.ts` **and** the frontend proxy, and add validation.
+4. To accept `POST` on a new path, extend `allowMethods` in `app.ts` **and** the frontend proxy, and add validation and a limit (the site has no login).
 
 ## Deployment
 
