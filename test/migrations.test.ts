@@ -12,6 +12,7 @@ const APPLIED: Record<string, string> = {
   "0001_create_profile_tables.sql": "33c9c1bd0bd4248f",
   "0002_seed_profile.sql": "39a0567eb7f556aa",
   "0003_create_campaign_tables.sql": "d66e18c93c4fb6dd",
+  "0004_create_waitlist_table.sql": "2f4e08563820743d",
 };
 
 async function fingerprint(queries: string[]): Promise<string> {

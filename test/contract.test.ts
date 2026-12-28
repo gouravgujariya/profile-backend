@@ -71,6 +71,15 @@ describe("response shapes the frontend relies on", () => {
       updatedAt: isoDate,
     });
   });
+
+  it("POST /api/waitlist", async () => {
+    const res = await call("/api/waitlist", {
+      method: "POST",
+      body: JSON.stringify({ email: "asha@acme.com", plan: "starter" }),
+    });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ plan: "starter" });
+  });
 });
 
 describe("one feature failing does not take the others down", () => {

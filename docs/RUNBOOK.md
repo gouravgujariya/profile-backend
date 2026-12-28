@@ -85,6 +85,16 @@ If production is down and you cannot wait: roll back first (above), then follow 
 - **A website was saved without text:** search the logs for `browser_page` or `browser_failed`. Status 429 means today's Browser Run time is used up (10 minutes per day on Workers Free).
 - **See what was saved:** `npx wrangler d1 execute DB --remote --env <env> --command "SELECT id, company_name, website, status, created_at FROM campaign ORDER BY created_at DESC LIMIT 20"`
 
+## Waitlist
+
+People who click a plan on `/pricing` leave their email address in the `waitlist` table. These are personal data: read them only to tell people that a plan opened, and never copy them into logs, issues or chats. Nothing sends email automatically.
+
+- **How many, per plan:** `npx wrangler d1 execute DB --remote --env <env> --command "SELECT plan, count(*) AS people FROM waitlist GROUP BY plan"`
+- **Who, oldest first:** `npx wrangler d1 execute DB --remote --env <env> --command "SELECT email, plan, created_at FROM waitlist ORDER BY created_at"`
+- **Remove someone who asks:** `npx wrangler d1 execute DB --remote --env <env> --command "DELETE FROM waitlist WHERE email = 'name@company.com'"` (lower case). D1 Time Travel still holds the old row until its history expires.
+- **"Sign-ups are full for today":** 1,000 new people per UTC day are accepted, which is far above normal; look for a script in the logs before raising `DAILY_SIGN_UPS` in `src/routes/waitlist.ts`.
+- **Change the plans:** edit `PLANS` in `src/routes/waitlist.ts` first, then the frontend's `pricing.html`. Keep old names until no live page sends them.
+
 ## Dependabot PRs that bump `wrangler`
 
 A new wrangler ships a new runtime, so the `typecheck` step (`wrangler types --check`) fails until the generated types are refreshed:
