@@ -21,7 +21,7 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
-    "hono": "^5.0.3"
+    "hono": "^5.0.5"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.12.0",
