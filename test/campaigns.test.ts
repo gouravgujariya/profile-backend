@@ -87,17 +87,23 @@ describe("POST /api/campaigns", () => {
   });
 
   it.each([
-    [{ website: "acme.com" }, "invalid_company_name"],
     [{ companyName: "x".repeat(121), website: "acme.com" }, "invalid_company_name"],
     [{ companyName: "Acme" }, "invalid_website"],
     [{ companyName: "Acme", website: "http://127.0.0.1" }, "invalid_website"],
-    [null, "invalid_company_name"],
+    [null, "invalid_website"],
   ])("rejects %j without fetching anything", async (body, code) => {
     fakeInternet();
     const res = await create(body);
     expect(res.status).toBe(400);
     expect(await errorCode(res)).toBe(code);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("needs only a website: the name comes from the site itself", async () => {
+    fakeInternet();
+    const res = await create({ website: "acme.com" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ companyName: "Acme", research: { nameFound: true } });
   });
 
   it("rejects an oversized request", async () => {
@@ -227,6 +233,27 @@ describe("campaign lifecycle", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(aiCalls).toHaveLength(0);
     expect(await usage("research")).toBe(1);
+    expect(await usage("write")).toBe(0);
+  });
+
+  it("saves a website that says almost nothing, but does not pay to write from it", async () => {
+    const aiCalls = fakeInternet();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    env.BROWSER = {
+      quickAction: () => Promise.resolve(Response.json({ success: true, result: "" })),
+    } as unknown as BrowserRun;
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve(
+        new Response("<title>Soon</title>", { headers: { "Content-Type": "text/html" } }),
+      ),
+    );
+    const res = await create({ website: "acme.com" });
+    expect(res.status).toBe(201);
+    const { id } = await res.json<Campaign>();
+    const writing = await write(id);
+    expect(writing.status).toBe(422);
+    expect(await errorCode(writing)).toBe("website_no_text");
+    expect(aiCalls).toHaveLength(0);
     expect(await usage("write")).toBe(0);
   });
 

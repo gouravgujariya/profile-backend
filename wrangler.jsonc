@@ -41,6 +41,8 @@
   // still reads websites and answers 503 `ai_not_configured` for the AI step.
   // Set it per environment with `wrangler secret put ANTHROPIC_API_KEY --env <env>`.
   "secrets": { "required": ["ANTHROPIC_API_KEY"] },
+  // Cloudflare Browser Run: opens websites that need JavaScript to show text.
+  "browser": { "binding": "BROWSER" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -61,6 +63,7 @@
         "CAMPAIGN_DAILY_RESEARCH": 100,
         "CAMPAIGN_DAILY_WRITES": 25,
       },
+      "browser": { "binding": "BROWSER" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -80,6 +83,7 @@
         "CAMPAIGN_DAILY_RESEARCH": 100,
         "CAMPAIGN_DAILY_WRITES": 25,
       },
+      "browser": { "binding": "BROWSER" },
       "d1_databases": [
         {
           "binding": "DB",
@@ -104,6 +108,7 @@
         "logs": { "enabled": true, "head_sampling_rate": 1 },
         "traces": { "enabled": true, "head_sampling_rate": 0.05 },
       },
+      "browser": { "binding": "BROWSER" },
       "d1_databases": [
         {
           "binding": "DB",

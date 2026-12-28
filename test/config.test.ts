@@ -13,6 +13,7 @@ interface EnvironmentConfig {
   routes?: unknown;
   route?: unknown;
   vars?: Record<string, unknown>;
+  browser?: { binding: string };
   d1_databases?: { binding: string; database_name: string; database_id: string }[];
 }
 
@@ -53,6 +54,10 @@ describe("wrangler.jsonc", () => {
       expect(vars?.[cap], cap).toBeLessThanOrEqual(500);
     }
     expect(vars?.CAMPAIGN_MODEL).toMatch(/^claude-/);
+  });
+
+  it.each(deployed)("%s can open websites that need JavaScript", (_name, environment) => {
+    expect(environment.browser?.binding).toBe("BROWSER");
   });
 
   it("keeps secrets out of the plain-text variables", () => {
