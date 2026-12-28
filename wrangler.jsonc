@@ -29,7 +29,18 @@
     "logs": { "enabled": true, "head_sampling_rate": 1 },
     "traces": { "enabled": true, "head_sampling_rate": 0.1 },
   },
-  "vars": { "APP_ENV": "local" },
+  // CAMPAIGN_*: model and hard daily caps for /api/campaigns (see docs/RUNBOOK.md).
+  "vars": {
+    "APP_ENV": "local",
+    "CAMPAIGN_MODEL": "claude-sonnet-5-6",
+    "CAMPAIGN_DAILY_RESEARCH": 100,
+    "CAMPAIGN_DAILY_WRITES": 25,
+  },
+  // Declared for the local env only, so the generated type is optional and a
+  // deploy never fails while an environment has no key yet: that environment
+  // still reads websites and answers 503 `ai_not_configured` for the AI step.
+  // Set it per environment with `wrangler secret put ANTHROPIC_API_KEY --env <env>`.
+  "secrets": { "required": ["ANTHROPIC_API_KEY"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -44,7 +55,12 @@
       "name": "profile-api-dev",
       "workers_dev": false,
       "preview_urls": false,
-      "vars": { "APP_ENV": "dev" },
+      "vars": {
+        "APP_ENV": "dev",
+        "CAMPAIGN_MODEL": "claude-sonnet-5-6",
+        "CAMPAIGN_DAILY_RESEARCH": 100,
+        "CAMPAIGN_DAILY_WRITES": 25,
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -58,7 +74,12 @@
       "name": "profile-api-uat",
       "workers_dev": false,
       "preview_urls": false,
-      "vars": { "APP_ENV": "uat" },
+      "vars": {
+        "APP_ENV": "uat",
+        "CAMPAIGN_MODEL": "claude-sonnet-5-6",
+        "CAMPAIGN_DAILY_RESEARCH": 100,
+        "CAMPAIGN_DAILY_WRITES": 25,
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -72,7 +93,12 @@
       "name": "profile-api-release",
       "workers_dev": false,
       "preview_urls": false,
-      "vars": { "APP_ENV": "release" },
+      "vars": {
+        "APP_ENV": "release",
+        "CAMPAIGN_MODEL": "claude-sonnet-5-6",
+        "CAMPAIGN_DAILY_RESEARCH": 100,
+        "CAMPAIGN_DAILY_WRITES": 25,
+      },
       "observability": {
         "enabled": true,
         "logs": { "enabled": true, "head_sampling_rate": 1 },
