@@ -160,6 +160,38 @@ describe("readWebsite", () => {
     await expect(readWebsite(home, "Acme")).rejects.toMatchObject({ status: 422, code });
   });
 
+  it("never reads more than 6 pages, and never the same page twice", async () => {
+    const links = [
+      "/about",
+      "/about-us",
+      "/product",
+      "/platform",
+      "/services",
+      "/customers",
+      "/pricing",
+      "/plans",
+      "/clients",
+    ];
+    const page = `<p>${LONG}</p>${links.map((href) => `<a href="${href}">x</a>`).join("")}`;
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(html(page)));
+    const research = await readWebsite(home, "Acme");
+    expect(fetchSpy).toHaveBeenCalledTimes(6);
+    expect(new Set(research.pages.map((p) => p.url)).size).toBe(6);
+  });
+
+  it("skips a subpage that redirects to a private address", async () => {
+    const fetchSpy = fakeSite({
+      "https://acme.com/": () => html(`<p>${LONG}</p><a href="/about">a</a>`),
+      "https://acme.com/about": () =>
+        new Response(null, { status: 302, headers: { Location: "https://10.0.0.1/admin" } }),
+    });
+    const research = await readWebsite(home, "Acme");
+    expect(research.pages.map((p) => p.url)).toEqual(["https://acme.com/"]);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it("stops a redirect loop", async () => {
     const fetchSpy = fakeSite({
       "https://acme.com/": () =>

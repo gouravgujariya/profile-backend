@@ -72,6 +72,18 @@ npm run dev                # http://localhost:8787/api/profile (local env, local
 | `npm run db:migrations:new -- <name>` | Create a new migration file                                            |
 | `npm run format`                      | Auto-format                                                            |
 
+## What the tests protect
+
+| If this fails              | Something that worked is now broken                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| `test/api.test.ts`         | Health, profile, security headers, allowed methods                                         |
+| `test/contract.test.ts`    | The exact JSON the live frontend needs, and one feature failing without hurting the others |
+| `test/campaigns.test.ts`   | The campaign steps, daily caps, and never paying for the AI twice                          |
+| `test/website.test.ts`     | Reading websites, and refusing private addresses                                           |
+| `test/migrations.test.ts`  | Upgrading an older database without losing data; applied migrations stay unchanged         |
+| `test/config.test.ts`      | Each environment keeps its own database and the backend stays private                      |
+| End-to-end check on the PR | The site as a visitor uses it (the tests live in `profile-frontend/e2e`)                   |
+
 ## Adding an endpoint
 
 1. Add SQL in `src/repositories/…` (prepared statements, typed row interfaces).
