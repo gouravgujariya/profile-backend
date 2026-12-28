@@ -20,8 +20,8 @@ Private Hono API on Cloudflare Workers with D1. No public URL — only the front
 4. **Errors**: return the `errorBody()` envelope; never expose internals. Unexpected errors go to `app.onError`.
 5. **Logging**: `log(level, message, fields)` — structured JSON, include `requestId`, never secrets or personal data.
 6. **Promises**: always `await` or `ctx.waitUntil()`; no floating promises.
-7. **Migrations**: new numbered file per change; never edit applied migrations; must be compatible with the currently deployed code.
+7. **Migrations**: new numbered file per change, plus its fingerprint in `test/migrations.test.ts`; never edit applied migrations; must be compatible with the currently deployed code.
 8. **Exposure**: keep `workers_dev: false`, `preview_urls: false`, no `routes` in every environment.
 9. **Config**: environment differences go in `wrangler.jsonc` `env.<name>`; avoid branching on `APP_ENV` in code.
-10. **Tests**: every behaviour change has a test; call the Worker with `exports.default.fetch` from `cloudflare:workers`.
+10. **Tests**: every behaviour change has a test; call the Worker with `exports.default.fetch` from `cloudflare:workers`. If an old test fails, the change broke something that worked: fix the code, or say in the PR why the old behaviour should go. `test/contract.test.ts` holds the JSON the live frontend needs.
 11. **Dependencies**: justify every new package; prefer Workers platform APIs.

@@ -213,6 +213,58 @@ describe("POST /api/campaigns/:id/write", () => {
   });
 });
 
+describe("campaign lifecycle", () => {
+  const usage = async (action: string): Promise<number> =>
+    (await env.DB.prepare("SELECT sum(calls) AS n FROM campaign_usage WHERE action = ?1")
+      .bind(action)
+      .first<number>("n")) ?? 0;
+
+  it("opening a campaign is free: no website read, no AI call, no daily use", async () => {
+    const aiCalls = fakeInternet();
+    const { id } = await (await create()).json<Campaign>();
+    vi.mocked(fetch).mockClear();
+    for (let i = 0; i < 3; i += 1) expect((await send(`/${id}`)).status).toBe(200);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(aiCalls).toHaveLength(0);
+    expect(await usage("research")).toBe(1);
+    expect(await usage("write")).toBe(0);
+  });
+
+  it("counts a failed website read but stores nothing", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(new Response("no", { status: 403 })),
+    );
+    expect((await create()).status).toBe(422);
+    expect(await usage("research")).toBe(1);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM campaign").first("n")).toBe(0);
+  });
+
+  it("a write that died can be picked up again after 3 minutes, not before", async () => {
+    fakeInternet();
+    const { id } = await (await create()).json<Campaign>();
+    const setWriting = (age: string) =>
+      env.DB.prepare(
+        "UPDATE campaign SET status = 'writing', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?2) WHERE id = ?1",
+      )
+        .bind(id, age)
+        .run();
+    await setWriting("-2 minutes");
+    expect((await write(id)).status).toBe(409);
+    await setWriting("-4 minutes");
+    expect((await write(id)).status).toBe(200);
+  });
+
+  it("starts a new allowance every day", async () => {
+    fakeInternet();
+    await env.DB.prepare(
+      "INSERT INTO campaign_usage VALUES (date('now', '-1 day'), 'research', ?1)",
+    )
+      .bind(env.CAMPAIGN_DAILY_RESEARCH)
+      .run();
+    expect((await create()).status).toBe(201);
+  });
+});
+
 describe("campaign rules", () => {
   it("only allows POST on campaigns", async () => {
     const res = await send("", { method: "DELETE" });
