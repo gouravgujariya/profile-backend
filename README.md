@@ -15,7 +15,7 @@ The backend has **no public URL**. It is reachable only from the matching fronte
 | `GET`  | `/api/health`  | `{ "status": "ok", "env": "dev", "database": "ok" }` (503 if D1 is unreachable) |
 | `GET`  | `/api/profile` | `{ fullName, headline, bio, location, links: [{label, url}], updatedAt }`       |
 
-Errors always use `{ "error": { "code", "message", "requestId" } }`. Only `GET` and `HEAD` are accepted, plus `POST` on `/api/campaigns` (others → 405 with an `Allow` header).
+Errors always use `{ "error": { "code", "message", "requestId" } }`. Only `GET` and `HEAD` are accepted, plus `POST` on `/api/campaigns` and `/api/waitlist` (others → 405 with an `Allow` header).
 
 ### Company websites and campaigns
 
@@ -36,6 +36,14 @@ Reading a website:
 
 Reading and writing are two calls so each stays inside the CPU limit of Workers Free, and saving works without an AI key. The AI step needs the `ANTHROPIC_API_KEY` secret and both steps have a daily cap: see [docs/RUNBOOK.md](docs/RUNBOOK.md#company-campaigns).
 
+### Waitlist
+
+| Method | Path            | Does                                                                                                   |
+| ------ | --------------- | ------------------------------------------------------------------------------------------------------ |
+| `POST` | `/api/waitlist` | `{ email, plan }` (`free`, `starter` or `pro`) → saves who wants to be first, returns `{ plan }` (201) |
+
+The list can't be read through the API, a known address gets the same answer as a new one, and addresses are never logged. No email is sent: see [docs/RUNBOOK.md](docs/RUNBOOK.md#waitlist) for reading the list and removing someone.
+
 ## Project structure
 
 ```
@@ -46,11 +54,13 @@ Reading and writing are two calls so each stays inside the CPU limit of Workers 
 │   ├── routes/                  # HTTP layer only — one file per resource
 │   │   ├── campaigns.ts
 │   │   ├── health.ts
-│   │   └── profile.ts
+│   │   ├── profile.ts
+│   │   └── waitlist.ts
 │   ├── repositories/            # ALL SQL lives here (prepared statements only)
 │   │   ├── campaign-repository.ts
-│   │   └── profile-repository.ts
-│   ├── middleware/              # Cross-cutting concerns (method allow-list, access log)
+│   │   ├── profile-repository.ts
+│   │   └── waitlist-repository.ts
+│   ├── middleware/              # Cross-cutting concerns (method allow-list, access log, body limit)
 │   └── lib/                     # Shared helpers (logger, errors, website reader, campaign writer)
 ├── migrations/                  # D1 schema — numbered, append-only
 ├── test/                        # Vitest, running inside the Workers runtime with local D1
@@ -86,6 +96,7 @@ npm run dev                # http://localhost:8787/api/profile (local env, local
 | `test/api.test.ts`         | Health, profile, security headers, allowed methods                                         |
 | `test/contract.test.ts`    | The exact JSON the live frontend needs, and one feature failing without hurting the others |
 | `test/campaigns.test.ts`   | The campaign steps, daily caps, and never paying for the AI twice                          |
+| `test/waitlist.test.ts`    | Sign-ups: valid addresses only, one row per person, daily limit, and nothing leaking       |
 | `test/website.test.ts`     | Reading websites, and refusing private addresses                                           |
 | `test/migrations.test.ts`  | Upgrading an older database without losing data; applied migrations stay unchanged         |
 | `test/config.test.ts`      | Each environment keeps its own database and the backend stays private                      |

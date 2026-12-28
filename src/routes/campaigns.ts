@@ -1,9 +1,9 @@
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { AppError } from "../lib/errors";
 import { writeCampaign } from "../lib/campaign-writer";
 import { hasEnoughText, nameFromWebsite, readWebsite } from "../lib/website-reader";
 import { normalizeWebsite } from "../lib/website-url";
+import { smallBody } from "../middleware/small-body";
 import {
   claimForWriting,
   createCampaign,
@@ -41,32 +41,23 @@ async function findCampaign(db: D1Database, id: string): Promise<Campaign> {
 }
 
 /** POST /api/campaigns — check that a website exists, read it and save what it says. */
-campaignRoutes.post(
-  "/",
-  bodyLimit({
-    maxSize: 4 * 1024,
-    onError: () => {
-      throw new AppError(413, "too_large", "The request is too large.");
-    },
-  }),
-  async (c) => {
-    const body: unknown = await c.req.json().catch(() => null);
-    const { companyName, website } = parseInput(body);
-    if (!(await takeDailyCall(c.env.DB, "research", c.env.CAMPAIGN_DAILY_RESEARCH))) {
-      throw dailyLimit("reading websites");
-    }
-    const research = await readWebsite(website, companyName, {
-      browser: c.env.BROWSER,
-      requestId: c.get("requestId"),
-    });
-    const campaign = await createCampaign(c.env.DB, {
-      companyName: companyName || nameFromWebsite(website, research),
-      website: website.href,
-      research,
-    });
-    return c.json(campaign, 201);
-  },
-);
+campaignRoutes.post("/", smallBody(), async (c) => {
+  const body: unknown = await c.req.json().catch(() => null);
+  const { companyName, website } = parseInput(body);
+  if (!(await takeDailyCall(c.env.DB, "research", c.env.CAMPAIGN_DAILY_RESEARCH))) {
+    throw dailyLimit("reading websites");
+  }
+  const research = await readWebsite(website, companyName, {
+    browser: c.env.BROWSER,
+    requestId: c.get("requestId"),
+  });
+  const campaign = await createCampaign(c.env.DB, {
+    companyName: companyName || nameFromWebsite(website, research),
+    website: website.href,
+    research,
+  });
+  return c.json(campaign, 201);
+});
 
 /** GET /api/campaigns/:id — there is no list endpoint: only someone with the random id can open it. */
 campaignRoutes.get("/:id", async (c) => {

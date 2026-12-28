@@ -8,6 +8,7 @@ import { accessLog } from "./middleware/access-log";
 import { campaignRoutes } from "./routes/campaigns";
 import { healthRoutes } from "./routes/health";
 import { profileRoutes } from "./routes/profile";
+import { waitlistRoutes } from "./routes/waitlist";
 import type { AppContext } from "./types";
 
 /**
@@ -35,18 +36,21 @@ export function createApp(): Hono<AppContext> {
     await next();
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   });
-  // Same-origin API (no CORS). Read-only, except that campaigns can be created.
+  // Same-origin API (no CORS). Read-only, except for campaigns and the waitlist
+  // (which is write-only: the addresses on it can't be read back).
   app.use(
     "*",
-    allowMethods((path) =>
-      /^\/api\/campaigns(?:\/|$)/.test(path) ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"],
-    ),
+    allowMethods((path) => {
+      if (path === "/api/waitlist") return ["POST"];
+      return /^\/api\/campaigns(?:\/|$)/.test(path) ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"];
+    }),
   );
 
   // --- Routes ---------------------------------------------------------------
   app.route("/api/health", healthRoutes);
   app.route("/api/profile", profileRoutes);
   app.route("/api/campaigns", campaignRoutes);
+  app.route("/api/waitlist", waitlistRoutes);
 
   // --- Fallbacks ------------------------------------------------------------
   app.notFound((c) => c.json(errorBody("not_found", "Route not found", c.get("requestId")), 404));
