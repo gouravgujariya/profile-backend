@@ -17,17 +17,24 @@ The backend has **no public URL**. It is reachable only from the matching fronte
 
 Errors always use `{ "error": { "code", "message", "requestId" } }`. Only `GET` and `HEAD` are accepted, plus `POST` on `/api/campaigns` (others → 405 with an `Allow` header).
 
-### Company campaigns
+### Company websites and campaigns
 
-Enter a company name and website; the API reads the site and writes a cold email campaign from it. It is a draft: nothing is ever sent.
+Enter any website; the API checks that it exists, reads it and saves what it says. From that it can write a cold email campaign. It is a draft: nothing is ever sent.
 
-| Method | Path                       | Does                                                                                                           |
-| ------ | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/api/campaigns`           | `{ companyName, website }` → reads the home page + up to 5 key pages, stores and returns the research (201)    |
-| `POST` | `/api/campaigns/:id/write` | Writes the campaign with Claude from the stored research. Calling it again returns the saved campaign for free |
-| `GET`  | `/api/campaigns/:id`       | The research and, once written, the campaign. There is no list endpoint                                        |
+| Method | Path                       | Does                                                                                                      |
+| ------ | -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/campaigns`           | `{ website, companyName? }` → checks the website, reads it, saves and returns the result (201)            |
+| `POST` | `/api/campaigns/:id/write` | Writes the campaign with Claude from the saved text. Calling it again returns the saved campaign for free |
+| `GET`  | `/api/campaigns/:id`       | What was saved and, once written, the campaign. There is no list endpoint                                 |
 
-Two calls instead of one so each stays inside the CPU limit of Workers Free, and so the visitor sees what was read before the AI runs. The AI step needs the `ANTHROPIC_API_KEY` secret and both steps have a daily cap: see [docs/RUNBOOK.md](docs/RUNBOOK.md#company-campaigns).
+Reading a website:
+
+1. Public DNS says whether the domain exists. If not: `website_not_found`.
+2. The home page is fetched (then `www.` if the bare address is down), plus up to 5 key pages. A website that refuses automated reading is not worked around: `website_unreachable`.
+3. When the home page has almost no text, it is opened once in [Cloudflare Browser Run](https://developers.cloudflare.com/browser-run/), a hosted Chrome that runs its JavaScript. Workers Free includes 10 minutes of it per day.
+4. Whatever was found is saved in the `campaign` table, even if it is only a title.
+
+Reading and writing are two calls so each stays inside the CPU limit of Workers Free, and saving works without an AI key. The AI step needs the `ANTHROPIC_API_KEY` secret and both steps have a daily cap: see [docs/RUNBOOK.md](docs/RUNBOOK.md#company-campaigns).
 
 ## Project structure
 

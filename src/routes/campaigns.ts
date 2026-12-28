@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { AppError } from "../lib/errors";
 import { writeCampaign } from "../lib/campaign-writer";
-import { readWebsite } from "../lib/website-reader";
+import { hasEnoughText, nameFromWebsite, readWebsite } from "../lib/website-reader";
 import { normalizeWebsite } from "../lib/website-url";
 import {
   claimForWriting,
@@ -20,14 +20,15 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const dailyLimit = (what: string): AppError =>
   new AppError(429, "daily_limit", `Today's limit for ${what} is reached. Try again tomorrow.`);
 
+/** The company name is optional: without one, the website's own name is used. */
 function parseInput(body: unknown): { companyName: string; website: URL } {
   const input = typeof body === "object" && body !== null ? body : {};
   const companyName =
     "companyName" in input && typeof input.companyName === "string"
       ? input.companyName.replace(/\s+/g, " ").trim()
       : "";
-  if (companyName.length === 0 || companyName.length > 120) {
-    throw new AppError(400, "invalid_company_name", "Enter the company name (up to 120 letters).");
+  if (companyName.length > 120) {
+    throw new AppError(400, "invalid_company_name", "Use a company name of up to 120 letters.");
   }
   const website = "website" in input && typeof input.website === "string" ? input.website : "";
   return { companyName, website: normalizeWebsite(website) };
@@ -39,7 +40,7 @@ async function findCampaign(db: D1Database, id: string): Promise<Campaign> {
   return campaign;
 }
 
-/** POST /api/campaigns — read the company's website and store what was found. */
+/** POST /api/campaigns — check that a website exists, read it and save what it says. */
 campaignRoutes.post(
   "/",
   bodyLimit({
@@ -54,9 +55,12 @@ campaignRoutes.post(
     if (!(await takeDailyCall(c.env.DB, "research", c.env.CAMPAIGN_DAILY_RESEARCH))) {
       throw dailyLimit("reading websites");
     }
-    const research = await readWebsite(website, companyName);
+    const research = await readWebsite(website, companyName, {
+      browser: c.env.BROWSER,
+      requestId: c.get("requestId"),
+    });
     const campaign = await createCampaign(c.env.DB, {
-      companyName,
+      companyName: companyName || nameFromWebsite(website, research),
       website: website.href,
       research,
     });
@@ -74,6 +78,13 @@ campaignRoutes.post("/:id/write", async (c) => {
   const db = c.env.DB;
   const campaign = await findCampaign(db, c.req.param("id"));
   if (campaign.status === "ready") return c.json(campaign);
+  if (!hasEnoughText(campaign.research)) {
+    throw new AppError(
+      422,
+      "website_no_text",
+      "That website says too little to write a campaign from.",
+    );
+  }
 
   const apiKey = c.env.ANTHROPIC_API_KEY;
   if (!apiKey) {

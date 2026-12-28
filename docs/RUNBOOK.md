@@ -82,7 +82,8 @@ If production is down and you cannot wait: roll back first (above), then follow 
 - **Daily caps** (whole site, UTC day): `CAMPAIGN_DAILY_RESEARCH` and `CAMPAIGN_DAILY_WRITES` in `wrangler.jsonc`, then deploy. The site has no login, so these are what limits the bill. Failed AI calls count too.
 - **Today's use:** `npx wrangler d1 execute DB --remote --env <env> --command "SELECT * FROM campaign_usage ORDER BY day DESC LIMIT 4"`
 - **"Could not be written":** search the logs for `ai_error` (its `type` says why, e.g. `authentication_error` = wrong key) or `ai_answer` with `valid: false`.
-- **"Almost no readable text":** the site needs JavaScript to show its content, which the reader does not run.
+- **A website was saved without text:** search the logs for `browser_page` or `browser_failed`. Status 429 means today's Browser Run time is used up (10 minutes per day on Workers Free).
+- **See what was saved:** `npx wrangler d1 execute DB --remote --env <env> --command "SELECT id, company_name, website, status, created_at FROM campaign ORDER BY created_at DESC LIMIT 20"`
 
 ## Dependabot PRs that bump `wrangler`
 
